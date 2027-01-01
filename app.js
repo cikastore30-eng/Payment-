@@ -62,7 +62,12 @@
       });
       jobId = data.job;
       $("slots").replaceChildren();
+      $("timeline").replaceChildren();
       $("result").replaceChildren();
+      const sourceVideo = $("sourceVideo");
+      sourceVideo.src = apiBase() + data.source_video;
+      sourceVideo.load();
+      $("timelineInfo").textContent = `Durasi video ${data.duration}s`;
       for (const slot of data.slots) {
         const card = document.createElement("article");
         card.className = "slot";
@@ -94,6 +99,23 @@
         });
         card.append(img, title, time, input);
         $("slots").append(card);
+        const marker = document.createElement("button");
+        marker.type = "button";
+        marker.title = `Adegan ${slot.index + 1}: ${slot.start}s sampai ${slot.end}s`;
+        const markerImg = document.createElement("img");
+        markerImg.src = img.src;
+        markerImg.alt = "";
+        const markerTime = document.createElement("small");
+        markerTime.textContent = `${slot.start}s`;
+        marker.append(markerImg, markerTime);
+        marker.addEventListener("click", () => {
+          sourceVideo.currentTime = Number(slot.start);
+          sourceVideo.play().catch(() => {});
+          $("timelineInfo").textContent = `Adegan ${slot.index + 1} · ${slot.start}s–${slot.end}s`;
+          $("timeline").querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          marker.classList.add("active");
+        });
+        $("timeline").append(marker);
       }
       $("editor").hidden = false;
       setStatus(`Analisis selesai. ${data.slots.length} slot foto terdeteksi.`);

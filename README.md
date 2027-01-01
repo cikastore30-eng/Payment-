@@ -56,3 +56,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 - Hasil render MVP menyusun foto pengganti dengan durasi slot. Ini bukan salinan proyek asli, efek, keyframe, transisi, atau audio TikTok.
 - Hosting harus mendukung proses yt-dlp/FFmpeg dan penyimpanan yang cukup. Gunakan persistent disk karena filesystem hosting sementara dapat terhapus saat restart/deploy.
 - Batasi akses dan penggunaan sebelum membuka layanan ke publik.
+
+
+## Editor preview and timeline
+The editor shows the reference video in a playable video player. Scene thumbnail buttons seek the player to each detected scene. Replacing a photo updates the selected media slot. Export assembles the replacement stills for their detected durations and attempts to retain the reference audio. It does not reconstruct the original effects or transitions.

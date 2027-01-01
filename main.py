@@ -174,7 +174,7 @@ def import_video(body: LinkRequest):
             raise RuntimeError("Ukuran video melebihi batas 250 MB.")
         analysis = analyze_video(video, job)
         (folder / "project.json").write_text(json.dumps(analysis, indent=2), encoding="utf-8")
-        return {"job": job, **analysis}
+        return {"job": job, "source_video": f"/files/{job}/{video.name}", **analysis}
     except Exception as exc:
         shutil.rmtree(folder, ignore_errors=True)
         raise HTTPException(
@@ -234,10 +234,18 @@ def render(job: str):
     joined = "".join(f"[v{i}]" for i in range(len(slots)))
     filters.append(f"{joined}concat=n={len(slots)}:v=1:a=0[outv]")
     try:
+        source_candidates = [p for p in folder.glob("source.*") if p.is_file()]
+        if not source_candidates:
+            raise RuntimeError("Video referensi tidak ditemukan.")
+        source_video = source_candidates[0]
+        audio_input_index = len(slots)
         run([
-            "ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
-            "-map", "[outv]", "-an", "-c:v", "libx264", "-preset", "veryfast",
-            "-crf", "21", "-movflags", "+faststart", str(output)
+            "ffmpeg", "-y", *inputs, "-i", str(source_video),
+            "-filter_complex", ";".join(filters),
+            "-map", "[outv]", "-map", f"{audio_input_index}:a?",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+            "-c:a", "aac", "-b:a", "128k", "-shortest",
+            "-movflags", "+faststart", str(output)
         ], timeout=240)
     except Exception as exc:
         raise HTTPException(500, f"Render gagal: {str(exc)[:500]}") from exc

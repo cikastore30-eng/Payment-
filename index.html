@@ -32,7 +32,15 @@
 
   <section id="editor" class="panel" hidden>
     <div class="editor-head"><div><h2>Slot foto terdeteksi</h2><p class="hint">Ganti foto pada slot yang kamu inginkan.</p></div><button id="render" class="primary">Render video</button></div>
-    <div id="slots" class="slots"></div>
+    <div class="studio-grid">
+      <section class="preview">
+        <h3>Preview video referensi</h3>
+        <video id="sourceVideo" controls playsinline preload="metadata"></video>
+        <div class="timeline-head"><b>Timeline adegan</b><span id="timelineInfo">Pilih adegan untuk melihat waktunya</span></div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+      <section class="media-panel"><h3>Media foto</h3><div id="slots" class="slots"></div></section>
+    </div>
     <div id="result"></div>
   </section>
 
