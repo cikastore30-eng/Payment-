@@ -1,6 +1,132 @@
-const API=localStorage.getItem("JJ_API")||"http://127.0.0.1:8000";
-let jobId=null;
-const $=id=>document.getElementById(id);
-async function request(path,opts={}){const r=await fetch(API+path,opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw Error(data.detail||"Permintaan gagal");return data}
-$("import").onclick=async()=>{const url=$("url").value.trim();if(!url)return $("status").textContent="Tempel link TikTok dulu."; $("import").disabled=true;$("status").textContent="Mengambil video dan menganalisis pergantian adegan...";try{const d=await request("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});jobId=d.job;$("editor").hidden=false;$("result").innerHTML="";$("slots").innerHTML="";d.slots.forEach(s=>{const el=document.createElement("article");el.className="slot";const img=document.createElement("img");img.src=API+s.thumbnail;const title=document.createElement("b");title.textContent="Foto "+(s.index+1);const time=document.createElement("small");time.textContent=`${s.start}s – ${s.end}s (${s.duration}s)`;const input=document.createElement("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";input.onchange=async()=>{if(!input.files[0])return;const fd=new FormData();fd.append("file",input.files[0]);try{await request(`/api/${jobId}/photo/${s.index}`,{method:"POST",body:fd});img.src=URL.createObjectURL(input.files[0]);}catch(e){alert(e.message)}};el.append(img,title,time,input);$("slots").append(el)});$("status").textContent=`Selesai. ${d.slots.length} slot foto terdeteksi.`}catch(e){$("status").textContent=e.message}finally{$("import").disabled=false}};
-$("render").onclick=async()=>{if(!jobId)return;$("render").disabled=true;$("status").textContent="Sedang merender video...";try{const d=await request(`/api/${jobId}/render`,{method:"POST"});$("result").innerHTML=`<video controls src="${API+d.video}"></video><p><a style="color:#efcb53" href="${API+d.video}" download="hasil-jj.mp4">Unduh hasil MP4</a></p>`;$("status").textContent="Render selesai."}catch(e){$("status").textContent=e.message}finally{$("render").disabled=false}};
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const API_KEY = "JJ_API";
+  let jobId = null;
+
+  function cleanApi(value) {
+    return String(value || "").trim().replace(/\/+$/, "");
+  }
+  function apiBase() {
+    return cleanApi(localStorage.getItem(API_KEY));
+  }
+  function setStatus(message, isError = false) {
+    $("status").textContent = message;
+    $("status").style.color = isError ? "#ff9c9c" : "var(--yellow)";
+  }
+  async function api(path, options = {}) {
+    const base = apiBase();
+    if (!base) throw new Error("Isi dan simpan alamat backend server terlebih dahulu.");
+    let response;
+    try {
+      response = await fetch(base + path, options);
+    } catch (_) {
+      throw new Error("Gagal menghubungi backend. Periksa URL server, status server, HTTPS, dan pengaturan CORS.");
+    }
+    const type = response.headers.get("content-type") || "";
+    const data = type.includes("application/json") ? await response.json() : {};
+    if (!response.ok) throw new Error(data.detail || `Server mengembalikan HTTP ${response.status}.`);
+    return data;
+  }
+  async function checkBackend() {
+    $("apiStatus").textContent = "Memeriksa backend...";
+    try {
+      const data = await api("/api/health");
+      $("apiStatus").textContent = data.ok ? "Backend terhubung." : "Backend merespons tetapi status tidak valid.";
+    } catch (e) {
+      $("apiStatus").textContent = e.message;
+    }
+  }
+  $("api").value = apiBase();
+  $("saveApi").addEventListener("click", async () => {
+    const value = cleanApi($("api").value);
+    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(value)) {
+      $("apiStatus").textContent = "Masukkan URL HTTPS backend yang valid, tanpa path tambahan.";
+      return;
+    }
+    localStorage.setItem(API_KEY, value);
+    await checkBackend();
+  });
+
+  $("import").addEventListener("click", async () => {
+    const url = $("url").value.trim();
+    if (!url) return setStatus("Tempel link TikTok terlebih dahulu.", true);
+    $("import").disabled = true;
+    $("editor").hidden = true;
+    setStatus("Mengambil video dan menganalisis adegan. Tunggu proses selesai...");
+    try {
+      const data = await api("/api/import", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({url})
+      });
+      jobId = data.job;
+      $("slots").replaceChildren();
+      $("result").replaceChildren();
+      for (const slot of data.slots) {
+        const card = document.createElement("article");
+        card.className = "slot";
+        const img = document.createElement("img");
+        img.alt = `Pratinjau slot foto ${slot.index + 1}`;
+        img.src = apiBase() + slot.thumbnail;
+        const title = document.createElement("b");
+        title.textContent = `Foto ${slot.index + 1}`;
+        const time = document.createElement("small");
+        time.textContent = `${slot.start}s – ${slot.end}s (${slot.duration}s)`;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/jpeg,image/png,image/webp";
+        input.setAttribute("aria-label", `Ganti foto ${slot.index + 1}`);
+        input.addEventListener("change", async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          if (file.size > 12 * 1024 * 1024) {
+            alert("Ukuran foto maksimal 12 MB.");
+            input.value = "";
+            return;
+          }
+          const form = new FormData();
+          form.append("file", file);
+          try {
+            await api(`/api/${jobId}/photo/${slot.index}`, {method:"POST", body:form});
+            img.src = URL.createObjectURL(file);
+          } catch (e) { alert(e.message); }
+        });
+        card.append(img, title, time, input);
+        $("slots").append(card);
+      }
+      $("editor").hidden = false;
+      setStatus(`Analisis selesai. ${data.slots.length} slot foto terdeteksi.`);
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      $("import").disabled = false;
+    }
+  });
+
+  $("render").addEventListener("click", async () => {
+    if (!jobId) return;
+    $("render").disabled = true;
+    setStatus("Sedang merender video MP4...");
+    try {
+      const data = await api(`/api/${jobId}/render`, {method:"POST"});
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.src = apiBase() + data.video;
+      const link = document.createElement("a");
+      link.href = video.src;
+      link.download = "hasil-jj.mp4";
+      link.textContent = "Unduh hasil MP4";
+      $("result").replaceChildren(video, link);
+      setStatus("Render selesai.");
+    } catch (e) {
+      setStatus(e.message, true);
+    } finally {
+      $("render").disabled = false;
+    }
+  });
+
+  if (apiBase()) checkBackend();
+  else $("apiStatus").textContent = "Backend belum diatur. Isi URL server setelah backend berhasil di-deploy.";
+})();

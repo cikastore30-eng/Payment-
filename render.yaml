@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: jj-template-studio-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: FRONTEND_ORIGINS
+        value: "*"
+      - key: DATA_DIR
+        value: /var/data
+    disk:
+      name: jj-template-studio-data
+      mountPath: /var/data
+      sizeGB: 1
