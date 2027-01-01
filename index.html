@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JJ Template Studio</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><div class="logo">JJ</div><div><h1>Template Studio</h1><p>Ubah video referensi menjadi template foto yang bisa diedit</p></div></header>
+<section class="panel"><label for="url">Link video TikTok publik</label><div class="line"><input id="url" placeholder="https://www.tiktok.com/@.../video/..."><button id="import">Buat template</button></div><p class="hint">Tempel link video publik. Pemrosesan dilakukan oleh backend lokal/server.</p><div id="status" role="status"></div></section>
+<section id="editor" hidden><div class="top"><h2>Slot foto terdeteksi</h2><button id="render">Render video</button></div><div id="slots" class="slots"></div><div id="result"></div></section>
+<footer>Gunakan hanya video yang lu punya hak untuk olah. Hasil analisis adalah perkiraan otomatis, bukan file proyek asli.</footer>
+</main><script src="app.js"></script></body></html>
